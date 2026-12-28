@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use Markov-JEV or its findings in your research, please cite the following preprint and software artifact."
+type: software
+title: "Markov-JEV: Extending Discriminative Decision Models into Dynamically Extensible Stochastic Processes"
+authors:
+  - family-names: "Esposito"
+    given-names: "Fabrizio"
+    affiliation: "Independent Researcher"
+    email: "esposito.fabi@gmail.com"
+version: "0.1.0"
+date-released: "2026-12-28"
+doi: "10.5281/zenodo.25728448"
+url: "https://github.com/ginxy/markov-jev"
+repository-code: "https://github.com/ginxy/markov-jev"
+license: "PolyForm-Noncommercial-1.0.0"
+keywords:
+  - markov-processes
+  - decision-models
+  - stochastic-processes
+  - calibrated-probabilities
+  - dynamic-state-space
+  - metropolis-hastings
+  - non-stationary-environments
+preferred-citation:
+  type: article
+  title: "Markov-JEV: Extending Discriminative Decision Models into Dynamically Extensible Stochastic Processes"
+  authors:
+    - family-names: "Esposito"
+      given-names: "Fabrizio"
+      affiliation: "Independent Researcher"
+      email: "esposito.fabi@gmail.com"
+  year: 2026
+  month: 12
+  doi: "10.5281/zenodo.25728448"
+  url: "https://doi.org/10.5281/zenodo.25728448"

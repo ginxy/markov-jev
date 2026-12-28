@@ -1,0 +1,26 @@
+# Virtual environments & Python caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Packaging / build artifacts
+build/
+dist/
+*.egg-info/
+
+# Secrets & credentials (never commit)
+.env
+.env.*
+zenodo/
+*token*
+*secret*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

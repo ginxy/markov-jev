@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Markov-JEV Studio — Stochastic Decision Process Inspector</title>
+<style>
+  :root[data-theme="paper"] {
+    --bg: #f6f8fb;
+    --surface: #ffffff;
+    --surface-alt: #f0f4f9;
+    --border: #d8e1ec;
+    --text: #162231;
+    --muted: #5a6b7d;
+    --accent: #2563eb;
+    --prior: #5b7499;
+    --jev: #d97706;
+    --post: #0f9d6c;
+    --expand: #0f9d6c;
+    --reject: #c2410c;
+    --shadow: 0 2px 10px rgba(20, 35, 58, 0.06);
+    --node-seed: #2b6cb0;
+    --node-seed-stroke: #1a365d;
+    --node-exp: #0f9d6c;
+    --node-exp-stroke: #065f46;
+    --edge-base: #94a3b8;
+    --badge-bg: #eef2f7;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c111b;
+    --surface: #131b2b;
+    --surface-alt: #1a2438;
+    --border: #27354f;
+    --text: #e7eef8;
+    --muted: #8fa2bc;
+    --accent: #60a5fa;
+    --prior: #7da2d4;
+    --jev: #f59e0b;
+    --post: #10b981;
+    --expand: #10b981;
+    --reject: #fb7185;
+    --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    --node-seed: #3b82f6;
+    --node-seed-stroke: #93c5fd;
+    --node-exp: #10b981;
+    --node-exp-stroke: #6ee7b7;
+    --edge-base: #475569;
+    --badge-bg: #1e293b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    font-size: 13px;
+  }
+
+  .app {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 12px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Header / Control Bar */
+  .topbar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--post));
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    display: grid;
+    place-items: center;
+  }
+  .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand .sub { font-size: 11px; color: var(--muted); }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+  }
+  select, input[type="text"], button {
+    font-family: inherit;
+    font-size: 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--text);
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+  button.warn {
+    background: rgba(217, 119, 6, 0.14);
+    border-color: var(--jev);
+    color: var(--jev);
+    font-weight: 600;
+  }
+  button.emerald {
+    background: rgba(15, 157, 108, 0.14);
+    border-color: var(--expand);
+    color: var(--expand);
+    font-weight: 600;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--badge-bg);
+    border: 1px solid var(--border);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--post); }
+  .dot.warn { background: var(--jev); }
+
+  /* 5-Stage Causal Pipeline Strip */
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  .stage {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .stage.active-accept { border-color: var(--post); }
+  .stage.active-override { border-color: var(--jev); }
+  .stage.active-expand { border-color: var(--expand); background: rgba(15, 157, 108, 0.06); }
+  .stage-num {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .stage-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+  .stage-detail { font-size: 11.5px; color: var(--muted); }
+  .meter {
+    height: 6px;
+    background: var(--surface-alt);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 5px;
+    position: relative;
+  }
+  .meter-fill { height: 100%; border-radius: 4px; transition: width 0.25s ease; }
+  .meter-thresh {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    width: 2px;
+    background: var(--text);
+    z-index: 2;
+  }
+
+  /* Main Split Grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 12px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-hdr h2 { font-size: 13.5px; font-weight: 700; }
+  .card-hdr .meta { font-size: 11px; color: var(--muted); }
+
+  /* Graph Canvas */
+  .graph-wrap {
+    position: relative;
+    width: 100%;
+    height: 410px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  svg#graphSvg { width: 100%; height: 100%; display: block; }
+  .graph-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  .node-inspector {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+
+  /* Candidate Breakdown Bars */
+  .cand-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 295px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .cand-row {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 9px;
+  }
+  .cand-row.is-chosen { border-color: var(--post); }
+  .cand-row.is-proposed { border-style: dashed; border-color: var(--jev); }
+  .cand-row.is-chosen.is-proposed { border-style: solid; border-color: var(--post); }
+  .cand-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .tag {
+    font-size: 9.5px;
+    padding: 1px 6px;
+    border-radius: 99px;
+    font-weight: 700;
+    margin-left: 4px;
+  }
+  .tag.prop { background: rgba(217, 119, 6, 0.16); color: var(--jev); }
+  .tag.chosen { background: rgba(15, 157, 108, 0.18); color: var(--post); }
+  .tag.new { background: rgba(15, 157, 108, 0.16); color: var(--expand); }
+  .bar-group { display: grid; grid-template-columns: 74px 1fr 42px; align-items: center; gap: 6px; margin: 2px 0; font-size: 10.5px; color: var(--muted); }
+  .bar-track { height: 7px; background: var(--surface); border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 3px; }
+
+  /* Parameter Sliders */
+  .param-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+  }
+  .param-item label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .param-item input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .inject-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  /* Bottom Grid: Heatmap + Telemetry/Audit */
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 12px;
+  }
+  .heatmap-wrap { overflow-x: auto; }
+  table.heatmap {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 10.5px;
+    text-align: center;
+  }
+  table.heatmap th, table.heatmap td {
+    border: 1px solid var(--border);
+    padding: 4px 5px;
+    white-space: nowrap;
+  }
+  table.heatmap th { background: var(--surface-alt); color: var(--muted); font-weight: 600; }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 7px;
+  }
+  .kpi {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 8px;
+  }
+  .kpi .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .kpi .v { font-size: 15px; font-weight: 700; margin-top: 1px; }
+
+  canvas#chartCanvas {
+    width: 100%;
+    height: 148px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: block;
+  }
+
+  .audit-wrap {
+    max-height: 175px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  table.audit {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  table.audit th, table.audit td {
+    padding: 5px 7px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  table.audit th {
+    position: sticky;
+    top: 0;
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .error-banner {
+    display: none;
+    background: rgba(194, 65, 12, 0.14);
+    border: 1px solid var(--reject);
+    color: var(--reject);
+    padding: 7px 11px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .tab-group { display: inline-flex; gap: 4px; }
+  .tab-btn { padding: 3px 8px; font-size: 11px; }
+  .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  @media (max-width: 1100px) {
+    .pipeline { grid-template-columns: repeat(2, 1fr); }
+    .main-grid, .bottom-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP CONTROL BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">M·J</div>
+      <div>
+        <h1>Markov-JEV Studio</h1>
+        <div class="sub" id="deviceLine">Live Stochastic Transition &amp; Decision Kernel Inspector</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <select id="scenarioSelect" title="Scenario">
+        <option value="incident">Incident Controller (Semantic)</option>
+        <option value="nonstationary">16D Regime Shift (Quantitative)</option>
+      </select>
+
+      <select id="modeSelect" title="Coupling Mode">
+        <option value="proposal_gate">Proposal Gate (Markov → JEV)</option>
+        <option value="posterior_fusion">Posterior Fusion (P^β · L^λ)</option>
+        <option value="pure_markov">Pure Markov (Baseline)</option>
+        <option value="pure_greedy_decision">Pure Greedy JEV (Baseline)</option>
+      </select>
+
+      <select id="backendSelect" title="Decision Backend">
+        <option value="neural">Backend: PyTorch RLCD Neural</option>
+        <option value="local_server">Backend: Local Server (:8080 llm.asm)</option>
+      </select>
+
+      <button class="primary" id="btnStep1">Step +1</button>
+      <button id="btnStep5">Step +5</button>
+      <button id="btnPlay">▶ Play</button>
+      <select id="speedSelect" title="Playback Speed">
+        <option value="900">0.9s</option>
+        <option value="450" selected>0.45s</option>
+        <option value="180">0.18s</option>
+      </select>
+      <button class="emerald" id="btnInjectNovel">⚡ Unseen Regime</button>
+      <button id="btnReset">↺ Reset</button>
+      <button id="btnTheme" title="Toggle Publication Paper Light / Studio Dark Theme">☀ Paper Mode</button>
+      <span class="pill" id="serverPill" title="Click to probe local llm.asm / llama-server on :8080" style="cursor:pointer;">
+        <span class="dot" id="serverDot"></span>
+        <span id="serverLabel">llm.asm :8080</span>
+      </span>
+    </div>
+  </header>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <!-- 5-STAGE LIVE DATAFLOW PIPELINE -->
+  <section class="pipeline">
+    <div class="stage" id="stContext">
+      <div class="stage-num">1 · Live Context cₜ</div>
+      <div class="stage-title" id="pipeCtxPhase">Ready (Step 0)</div>
+      <div class="stage-detail" id="pipeCtxText">Click "Step +1" or "Play" to observe Markov proposal → JEV decision dataflow.</div>
+    </div>
+
+    <div class="stage" id="stProposal">
+      <div class="stage-num">2 · Markov Proposal s′ ~ Pₜ(·|sₜ)</div>
+      <div class="stage-title" id="pipePropTitle">—</div>
+      <div class="stage-detail" id="pipePropDetail">Awaiting first stochastic draw from T₀</div>
+    </div>
+
+    <div class="stage" id="stJev">
+      <div class="stage-num">3 · JEV Decision Kernel D</div>
+      <div class="stage-title" id="pipeJevTitle">α = — · κ = —</div>
+      <div class="stage-detail" id="pipeJevDetail">Accept gate (noul) &amp; sufficiency confidence</div>
+      <div class="meter">
+        <div class="meter-fill" id="confFill" style="width:0%; background: var(--post);"></div>
+        <div class="meter-thresh" id="confThreshMark" style="left:48%;"></div>
+      </div>
+    </div>
+
+    <div class="stage" id="stFrontier">
+      <div class="stage-num">4 · Frontier Expansion Gate</div>
+      <div class="stage-title" id="pipeFrontTitle">Idle (κ ≥ τ)</div>
+      <div class="stage-detail" id="pipeFrontDetail">Mints new state(s) into Tₜ₊₁ when κ &lt; τ</div>
+    </div>
+
+    <div class="stage" id="stVerdict">
+      <div class="stage-num">5 · Gate Verdict &amp; Plasticity</div>
+      <div class="stage-title" id="pipeVerdictTitle">—</div>
+      <div class="stage-detail" id="pipeVerdictDetail">Transition outcome &amp; ΔPₜ update</div>
+    </div>
+  </section>
+
+  <!-- MAIN SPLIT: INTERACTIVE GRAPH + CANDIDATE INSPECTOR -->
+  <section class="main-grid">
+    <!-- Left: Interactive SVG State Space Graph -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>Dynamic State-Transition Space 𝒯ₜ = (Sₜ, Pₜ)</h2>
+        <span class="meta" id="graphMeta">|Sₜ| = 5 · Step 0</span>
+      </div>
+      <div class="graph-wrap">
+        <svg id="graphSvg" viewBox="0 0 720 420" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="graph-legend">
+        <span class="legend-item"><span class="swatch" style="background:var(--node-seed);"></span> Seed State</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--node-exp);"></span> Expanded Frontier (NEW)</span>
+        <span class="legend-item"><span class="swatch" style="background:none; border:2px dashed var(--jev);"></span> Markov Proposal s′</span>
+        <span class="legend-item"><span class="swatch" style="background:none; border:2.5px solid var(--accent);"></span> Current / Chosen sₜ</span>
+      </div>
+      <div class="node-inspector" id="nodeInspector">
+        Click any state node in 𝒯ₜ to inspect its metadata payload and outgoing Markov probabilities Pₜ(· | s).
+      </div>
+    </div>
+
+    <!-- Right: Per-Candidate Probability Comparison & Controls -->
+    <div class="card">
+      <div class="card-hdr">
+        <h2>Decision Flow: Prior Pₜ vs. JEV Likelihood L_D vs. Posterior πₜ</h2>
+        <span class="meta" id="candMeta">Neighborhood 𝒩ₜ(sₜ)</span>
+      </div>
+
+      <div class="cand-list" id="candList">
+        <div style="color:var(--muted); padding:16px 4px;">
+          Run a step to compare how the Markov prior Pₜ(s′|sₜ), JEV likelihood L_D(s′|sₜ, cₜ), and fused posterior πₜ ∝ Pₜ^β · L_D^λ weigh each reachable candidate.
+        </div>
+      </div>
+
+      <div class="param-grid">
+        <div class="param-item">
+          <label><span>Markov Prior β</span><strong id="valBeta">0.50</strong></label>
+          <input type="range" id="slBeta" min="0" max="2" step="0.05" value="0.50" />
+        </div>
+        <div class="param-item">
+          <label><span>JEV Likelihood λ</span><strong id="valLam">1.00</strong></label>
+          <input type="range" id="slLam" min="0" max="2.5" step="0.05" value="1.00" />
+        </div>
+        <div class="param-item">
+          <label><span>Expansion Threshold τ</span><strong id="valTau">0.48</strong></label>
+          <input type="range" id="slTau" min="0.10" max="0.85" step="0.02" value="0.48" />
+        </div>
+        <div class="param-item">
+          <label><span>Plasticity Mode</span><strong id="valPlast">dirichlet</strong></label>
+          <select id="plastSelect" style="width:100%;">
+            <option value="dirichlet" selected>Dirichlet (Reinforce + Penalize)</option>
+            <option value="posterior_ema">Posterior EMA</option>
+            <option value="none">None (Static P₀)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="inject-row" id="injectRow">
+        <span style="font-size:11px; color:var(--muted); font-weight:600;">Inject Context:</span>
+        <button class="tab-btn" data-inject="nominal">Nominal</button>
+        <button class="tab-btn" data-inject="db_contention">DB Contention</button>
+        <button class="tab-btn" data-inject="canary_fault">Canary Fault</button>
+        <button class="tab-btn warn" data-inject="novel_cascade">⚡ Novel Cascade</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM ROW: HEATMAP + TELEMETRY & AUDIT LOG -->
+  <section class="bottom-grid">
+    <div class="card">
+      <div class="card-hdr">
+        <h2>Markov Transition Matrix</h2>
+        <div class="tab-group">
+          <button class="tab-btn active" id="tabP">Current Pₜ</button>
+          <button class="tab-btn" id="tabDelta">Plasticity ΔP = Pₜ − P₀</button>
+        </div>
+      </div>
+      <div class="heatmap-wrap" id="heatmapWrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <h2>Live Trajectory Telemetry &amp; Decision Audit Log</h2>
+        <span class="meta">Reward · Confidence κₜ · Threshold τ</span>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi"><div class="k">Mean Reward</div><div class="v" id="kpiReward">0.000</div></div>
+        <div class="kpi"><div class="k">Entropy H(S)</div><div class="v" id="kpiEntropy">0.000</div></div>
+        <div class="kpi"><div class="k">Accept Rate</div><div class="v" id="kpiAccept">0.0%</div></div>
+        <div class="kpi"><div class="k">States |Sₜ|</div><div class="v" id="kpiStates">5</div></div>
+        <div class="kpi"><div class="k">KL(Pₜ‖P₀)</div><div class="v" id="kpiKl">0.000</div></div>
+      </div>
+      <canvas id="chartCanvas"></canvas>
+      <div class="audit-wrap">
+        <table class="audit">
+          <thead>
+            <tr>
+              <th>t</th><th>Phase</th><th>sₜ → Proposal (Pₜ)</th><th>α / κ</th><th>Verdict</th><th>Chosen sₜ₊₁</th><th>Rₜ</th>
+            </tr>
+          </thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+let state = null;
+let playing = false;
+let playTimer = null;
+let heatmapMode = "current";
+let selectedNodeId = null;
+
+async function apiGet(path) {
+  const res = await fetch(path);
+  return await res.json();
+}
+async function apiPost(path, body = {}) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return await res.json();
+}
+
+function stopPlay() {
+  playing = false;
+  if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+  document.getElementById("btnPlay").textContent = "▶ Play";
+}
+
+async function tickPlay() {
+  if (!playing) return;
+  state = await apiPost("/api/step", { count: 1 });
+  renderAll();
+  if (state.last_error) { stopPlay(); return; }
+  const delay = parseInt(document.getElementById("speedSelect").value, 10) || 450;
+  playTimer = setTimeout(tickPlay, delay);
+}
+
+async function probeServer() {
+  const dot = document.getElementById("serverDot");
+  const lbl = document.getElementById("serverLabel");
+  try {
+    const info = await apiGet("/api/probe_server");
+    if (info.available) {
+      dot.className = "dot ok";
+      const m = info.models && info.models.length ? info.models[0] : "ready";
+      lbl.textContent = `llm.asm :8080 (${m.slice(0, 18)})`;
+      if (state && info.models && info.models.length) {
+        await apiPost("/api/config", { server_model: info.models[0] });
+      }
+    } else {
+      dot.className = "dot";
+      lbl.textContent = "llm.asm :8080 (offline)";
+    }
+  } catch {
+    dot.className = "dot";
+    lbl.textContent = "llm.asm :8080 (offline)";
+  }
+}
+
+function updateInjectButtons(scenario) {
+  const row = document.getElementById("injectRow");
+  if (scenario === "incident") {
+    row.innerHTML = `
+      <span style="font-size:11px; color:var(--muted); font-weight:600;">Inject Context:</span>
+      <button class="tab-btn" data-inject="nominal">Nominal</button>
+      <button class="tab-btn" data-inject="db_contention">DB Contention</button>
+      <button class="tab-btn" data-inject="canary_fault">Canary Fault</button>
+      <button class="tab-btn warn" data-inject="novel_cascade">⚡ Novel Cascade</button>
+    `;
+  } else {
+    row.innerHTML = `
+      <span style="font-size:11px; color:var(--muted); font-weight:600;">Inject Context:</span>
+      <button class="tab-btn" data-inject="known_regime">Known Regimes (0–2)</button>
+      <button class="tab-btn warn" data-inject="unseen_regime">⚡ Unseen Regimes (3–5)</button>
+    `;
+  }
+  row.querySelectorAll("button[data-inject]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      state = await apiPost("/api/inject", { preset: btn.dataset.inject, duration: 4 });
+      state = await apiPost("/api/step", { count: 1 });
+      renderAll();
+    });
+  });
+}
+
+function renderPipeline() {
+  const ls = state.last_step;
+  const stFront = document.getElementById("stFrontier");
+  const stVerd = document.getElementById("stVerdict");
+  stFront.className = "stage";
+  stVerd.className = "stage";
+
+  const thresh = state.config.expansion_confidence_threshold;
+  document.getElementById("confThreshMark").style.left = `${Math.round(thresh * 100)}%`;
+
+  if (!ls) {
+    document.getElementById("pipeCtxPhase").textContent = "Ready (Step 0)";
+    document.getElementById("pipeCtxText").textContent = "Press Step +1 or Play to step the Markov-JEV process.";
+    document.getElementById("pipePropTitle").textContent = "—";
+    document.getElementById("pipePropDetail").textContent = "Awaiting stochastic Markov proposal";
+    document.getElementById("pipeJevTitle").textContent = "α = — · κ = —";
+    document.getElementById("pipeJevDetail").textContent = "Calibrated gate & sufficiency confidence";
+    document.getElementById("confFill").style.width = "0%";
+    document.getElementById("pipeFrontTitle").textContent = "Idle";
+    document.getElementById("pipeFrontDetail").textContent = `Expands T when κ < τ (${thresh.toFixed(2)})`;
+    document.getElementById("pipeVerdictTitle").textContent = "—";
+    document.getElementById("pipeVerdictDetail").textContent = "Awaiting transition";
+    return;
+  }
+
+  document.getElementById("pipeCtxPhase").textContent = `t=${ls.step} · ${ls.context_phase}`;
+  document.getElementById("pipeCtxText").textContent = ls.context_text.slice(0, 96) + (ls.context_text.length > 96 ? "…" : "");
+
+  document.getElementById("pipePropTitle").textContent = `${ls.source_label} → ${ls.proposed_label}`;
+  document.getElementById("pipePropDetail").textContent = `Markov prior Pₜ = ${(ls.proposed_markov_prob * 100).toFixed(1)}%`;
+
+  document.getElementById("pipeJevTitle").textContent = `α = ${ls.accept_prob.toFixed(2)} · κ = ${ls.confidence.toFixed(2)}`;
+  document.getElementById("pipeJevDetail").textContent = `Accept gate vs. sufficiency threshold τ = ${ls.expansion_threshold.toFixed(2)}`;
+  const fill = document.getElementById("confFill");
+  fill.style.width = `${Math.round(ls.confidence * 100)}%`;
+  fill.style.background = ls.confidence < ls.expansion_threshold ? "var(--reject)" : "var(--post)";
+
+  if (ls.expanded_state_ids && ls.expanded_state_ids.length > 0) {
+    stFront.classList.add("active-expand");
+    document.getElementById("pipeFrontTitle").textContent = `⚡ Expanded (+${ls.expanded_state_ids.length} States!)`;
+    document.getElementById("pipeFrontDetail").textContent = `Minted: ${ls.expanded_state_ids.join(", ")}`;
+  } else {
+    document.getElementById("pipeFrontTitle").textContent = state.config.enable_expansion ? "Sufficient (κ ≥ τ)" : "Expansion Disabled";
+    document.getElementById("pipeFrontDetail").textContent = `|Sₜ| = ${state.nodes.length} states`;
+  }
+
+  const mapVerdict = {
+    accepted: ["✓ Accepted Markov Proposal", "active-accept"],
+    overridden: ["⇄ JEV Override", "active-override"],
+    expanded_and_accepted: ["⚡ Expanded & Accepted", "active-expand"],
+    expanded_and_overridden: ["⚡ Expanded & Overridden", "active-expand"],
+    pure_markov: ["Pure Markov Step", "active-accept"],
+    pure_greedy: ["Greedy Argmax Step", "active-override"],
+  };
+  const [vLabel, vCls] = mapVerdict[ls.verdict] || [ls.verdict, ""];
+  if (vCls) stVerd.classList.add(vCls);
+  document.getElementById("pipeVerdictTitle").textContent = vLabel;
+  document.getElementById("pipeVerdictDetail").textContent = `Next: ${ls.chosen_label} (π=${(ls.chosen_posterior_prob * 100).toFixed(1)}%) · ${state.config.plasticity_mode}`;
+}
+
+function renderGraph() {
+  const svg = document.getElementById("graphSvg");
+  const nodes = state.nodes;
+  const edges = state.edges;
+  const ls = state.last_step;
+  const n = nodes.length;
+
+  document.getElementById("graphMeta").textContent = `|Sₜ| = ${n} · Step ${state.step_count}`;
+
+  const cx = 360, cy = 212;
+  const rx = n > 10 ? 250 : 210;
+  const ry = n > 10 ? 155 : 142;
+
+  const pos = {};
+  nodes.forEach((nd, i) => {
+    const angle = (2 * Math.PI * i) / n - Math.PI / 2;
+    pos[nd.id] = { x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle), angle };
+  });
+
+  const cs = getComputedStyle(document.documentElement);
+  const cSeed = cs.getPropertyValue("--node-seed").trim();
+  const cSeedStroke = cs.getPropertyValue("--node-seed-stroke").trim();
+  const cExp = cs.getPropertyValue("--node-exp").trim();
+  const cExpStroke = cs.getPropertyValue("--node-exp-stroke").trim();
+  const cEdge = cs.getPropertyValue("--edge-base").trim();
+  const cJev = cs.getPropertyValue("--jev").trim();
+  const cAccent = cs.getPropertyValue("--accent").trim();
+  const cText = cs.getPropertyValue("--text").trim();
+  const cSurf = cs.getPropertyValue("--surface").trim();
+
+  let html = `
+    <defs>
+      <marker id="arrBase" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="${cEdge}" opacity="0.65"/>
+      </marker>
+      <marker id="arrExp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="${cExp}"/>
+      </marker>
+      <marker id="arrProp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="${cJev}"/>
+      </marker>
+      <marker id="arrChosen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="${cAccent}"/>
+      </marker>
+    </defs>
+  `;
+
+  const nodeR = n > 14 ? 14 : 19;
+
+  // Draw directed curved edges
+  edges.forEach(e => {
+    const p1 = pos[e.source], p2 = pos[e.target];
+    if (!p1 || !p2) return;
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist, uy = dy / dist;
+    const sx = p1.x + ux * (nodeR + 3), sy = p1.y + uy * (nodeR + 3);
+    const ex = p2.x - ux * (nodeR + 6), ey = p2.y - uy * (nodeR + 6);
+    const curve = 18;
+    const mx = (sx + ex) / 2 - uy * curve;
+    const my = (sy + ey) / 2 + ux * curve;
+
+    const isChosenEdge = ls && ls.source_id === e.source && ls.chosen_id === e.target;
+    const isPropEdge = ls && ls.source_id === e.source && ls.proposed_id === e.target && !isChosenEdge;
+
+    let stroke = e.is_expanded ? cExp : cEdge;
+    let width = 0.8 + e.prob * 4.5;
+    let opacity = Math.min(0.85, 0.18 + e.prob * 1.15);
+    let dash = "";
+    let marker = e.is_expanded ? "url(#arrExp)" : "url(#arrBase)";
+
+    if (isPropEdge) {
+      stroke = cJev; width = 2.6; opacity = 0.95; dash = 'stroke-dasharray="5,4"'; marker = "url(#arrProp)";
+    }
+    if (isChosenEdge) {
+      stroke = cAccent; width = 3.2; opacity = 1.0; marker = "url(#arrChosen)";
+    }
+
+    html += `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}"
+      fill="none" stroke="${stroke}" stroke-width="${width.toFixed(2)}" stroke-opacity="${opacity.toFixed(2)}" ${dash} marker-end="${marker}" />`;
+  });
+
+  // Draw nodes & crisp radial labels
+  nodes.forEach(nd => {
+    const p = pos[nd.id];
+    const isExp = nd.origin === "expanded";
+    const fill = isExp ? cExp : cSeed;
+    const stroke = isExp ? cExpStroke : cSeedStroke;
+
+    if (nd.is_proposed) {
+      html += `<circle cx="${p.x}" cy="${p.y}" r="${nodeR + 7}" fill="none" stroke="${cJev}" stroke-width="2.2" stroke-dasharray="4,3"/>`;
+    }
+    if (nd.is_current) {
+      html += `<circle cx="${p.x}" cy="${p.y}" r="${nodeR + 4}" fill="none" stroke="${cAccent}" stroke-width="2.6"/>`;
+    }
+
+    html += `<g class="node-g" data-id="${nd.id}" style="cursor:pointer;">
+      <circle cx="${p.x}" cy="${p.y}" r="${nodeR}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+      <text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" fill="#fff" font-size="${n > 14 ? 8.5 : 9.5}" font-weight="700">${nd.visit_count}</text>
+    </g>`;
+
+    const cosA = Math.cos(p.angle), sinA = Math.sin(p.angle);
+    const lx = p.x + cosA * (nodeR + 14);
+    const ly = p.y + sinA * (nodeR + 14) + (Math.abs(sinA) > 0.7 ? (sinA > 0 ? 7 : -3) : 3);
+    const anchor = Math.abs(cosA) < 0.28 ? "middle" : (cosA > 0 ? "start" : "end");
+    const shortLbl = nd.label.length > 22 ? nd.label.slice(0, 21) + "…" : nd.label;
+    const suffix = isExp ? " ★" : "";
+
+    html += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" fill="${isExp ? cExp : cText}"
+      font-size="${n > 14 ? 9.5 : 10.5}" font-weight="${nd.is_current || isExp ? 700 : 500}">${shortLbl}${suffix}</text>`;
+  });
+
+  svg.innerHTML = html;
+  svg.querySelectorAll(".node-g").forEach(el => {
+    el.addEventListener("click", () => {
+      selectedNodeId = el.dataset.id;
+      renderNodeInspector();
+    });
+  });
+  renderNodeInspector();
+}
+
+function renderNodeInspector() {
+  const box = document.getElementById("nodeInspector");
+  const targetId = selectedNodeId || (state.nodes.find(n => n.is_current) || state.nodes[0]).id;
+  const nd = state.nodes.find(n => n.id === targetId);
+  if (!nd) return;
+  const outs = nd.outgoing_top.map(o => `${o.target_label} (${(o.prob * 100).toFixed(0)}%)`).join(" · ");
+  const payloadSummary = nd.payload && nd.payload.summary ? nd.payload.summary : JSON.stringify(nd.payload);
+  box.innerHTML = `
+    <strong>${nd.label}</strong> <code style="color:var(--muted);">[${nd.id}]</code>
+    <span class="tag ${nd.origin === "expanded" ? "new" : "prop"}">${nd.origin.toUpperCase()} @ t=${nd.created_at_step}</span>
+    <span style="color:var(--muted); margin-left:6px;">Visits: <strong>${nd.visit_count}</strong></span>
+    <div style="margin-top:3px; color:var(--muted);">${payloadSummary}</div>
+    <div style="margin-top:3px;"><strong>Top Outgoing Pₜ:</strong> ${outs || "—"}</div>
+  `;
+}
+
+function renderCandidates() {
+  const list = document.getElementById("candList");
+  const ls = state.last_step;
+  if (!ls || !ls.candidates_breakdown || !ls.candidates_breakdown.length) {
+    list.innerHTML = `<div style="color:var(--muted); padding:16px 4px;">Run a step to compare Markov prior Pₜ, JEV likelihood L_D, and fused posterior πₜ across reachable candidates.</div>`;
+    return;
+  }
+  const sorted = [...ls.candidates_breakdown].sort((a, b) => b.fused_posterior - a.fused_posterior);
+  document.getElementById("candMeta").textContent = `Step ${ls.step} · ${sorted.length} candidates`;
+
+  list.innerHTML = sorted.map(c => {
+    const cls = ["cand-row", c.is_chosen ? "is-chosen" : "", c.is_proposed ? "is-proposed" : ""].join(" ");
+    const pills = [
+      c.is_proposed ? '<span class="tag prop">PROPOSED</span>' : "",
+      c.is_chosen ? '<span class="tag chosen">CHOSEN</span>' : "",
+      c.origin === "expanded" ? '<span class="tag new">NEW</span>' : "",
+    ].join("");
+    return `
+      <div class="${cls}">
+        <div class="cand-top"><span>${c.label}${pills}</span><span style="font-size:10.5px; color:var(--muted);">u=${c.utility.toFixed(2)}</span></div>
+        <div class="bar-group">
+          <span>Markov Pₜ</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${(c.markov_prior * 100).toFixed(1)}%; background:var(--prior);"></div></div>
+          <span>${(c.markov_prior * 100).toFixed(1)}%</span>
+        </div>
+        <div class="bar-group">
+          <span>JEV L_D</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${(c.jev_likelihood * 100).toFixed(1)}%; background:var(--jev);"></div></div>
+          <span>${(c.jev_likelihood * 100).toFixed(1)}%</span>
+        </div>
+        <div class="bar-group">
+          <span>Fused πₜ</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${(c.fused_posterior * 100).toFixed(1)}%; background:var(--post);"></div></div>
+          <span><strong>${(c.fused_posterior * 100).toFixed(1)}%</strong></span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderHeatmap() {
+  const wrap = document.getElementById("heatmapWrap");
+  const m = state.matrices;
+  const mat = heatmapMode === "current" ? m.p_current : m.p_delta;
+  const labels = m.labels.map(l => l.length > 12 ? l.slice(0, 11) + "…" : l);
+
+  let html = `<table class="heatmap"><thead><tr><th>From \\ To</th>`;
+  labels.forEach(l => { html += `<th>${l}</th>`; });
+  html += `</tr></thead><tbody>`;
+
+  mat.forEach((row, i) => {
+    html += `<tr><th>${labels[i]}</th>`;
+    row.forEach(val => {
+      let bg = "transparent";
+      if (heatmapMode === "current") {
+        const a = Math.min(0.82, val * 1.15);
+        bg = `rgba(37, 99, 235, ${a.toFixed(2)})`;
+      } else {
+        const mag = Math.min(0.80, Math.abs(val) * 2.2);
+        bg = val >= 0 ? `rgba(15, 157, 108, ${mag.toFixed(2)})` : `rgba(194, 65, 12, ${mag.toFixed(2)})`;
+      }
+      const txt = heatmapMode === "current" ? val.toFixed(2) : (val >= 0 ? "+" : "") + val.toFixed(2);
+      html += `<td style="background:${bg};">${txt}</td>`;
+    });
+    html += `</tr>`;
+  });
+  html += `</tbody></table>`;
+  wrap.innerHTML = html;
+}
+
+function renderChart() {
+  const canvas = document.getElementById("chartCanvas");
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.max(300, Math.round(rect.width * dpr));
+  canvas.height = Math.round(rect.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const w = rect.width, h = rect.height;
+
+  const cs = getComputedStyle(document.documentElement);
+  const cMuted = cs.getPropertyValue("--muted").trim();
+  const cBorder = cs.getPropertyValue("--border").trim();
+  const cAccent = cs.getPropertyValue("--accent").trim();
+  const cPost = cs.getPropertyValue("--post").trim();
+  const cJev = cs.getPropertyValue("--jev").trim();
+
+  ctx.clearRect(0, 0, w, h);
+  const s = state.series;
+  const n = s.steps.length;
+  const padL = 34, padR = 14, padT = 14, padB = 22;
+  const pw = w - padL - padR, ph = h - padT - padB;
+
+  // Grid & axes
+  ctx.strokeStyle = cBorder;
+  ctx.lineWidth = 1;
+  [0, 0.5, 1].forEach(frac => {
+    const y = padT + ph * (1 - frac);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+    ctx.fillStyle = cMuted; ctx.font = "10px sans-serif";
+    ctx.fillText(frac.toFixed(1), 6, y + 3);
+  });
+
+  // Expansion threshold dashed line
+  const tau = state.config.expansion_confidence_threshold;
+  const yTau = padT + ph * (1 - tau);
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = cJev;
+  ctx.beginPath(); ctx.moveTo(padL, yTau); ctx.lineTo(w - padR, yTau); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = cJev; ctx.font = "10px sans-serif";
+  ctx.fillText(`τ=${tau.toFixed(2)}`, w - padR - 42, yTau - 3);
+
+  if (n < 1) {
+    ctx.fillStyle = cMuted; ctx.font = "11px sans-serif";
+    ctx.fillText("Step the engine to plot Reward & Confidence κₜ over time", padL + 16, padT + ph / 2);
+    return;
+  }
+
+  const xOf = idx => padL + (n === 1 ? pw / 2 : (idx / (n - 1)) * pw);
+  const yOf = val => padT + ph * (1 - Math.max(-0.2, Math.min(1.05, val)));
+
+  // Vertical markers where frontier expanded
+  s.expanded_steps.forEach(st => {
+    const x = xOf(st);
+    ctx.save();
+    ctx.strokeStyle = cPost;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
+    ctx.restore();
+  });
+
+  function drawLine(arr, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    arr.forEach((v, i) => {
+      const x = xOf(i), y = yOf(v);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  drawLine(s.rewards, cAccent);
+  drawLine(s.confidences, cPost);
+
+  // Legend
+  ctx.fillStyle = cAccent; ctx.fillText("— Reward", padL + 6, h - 6);
+  ctx.fillStyle = cPost; ctx.fillText("— Confidence κₜ", padL + 74, h - 6);
+}
+
+function renderAuditAndKpis() {
+  const sm = state.summary;
+  document.getElementById("kpiReward").textContent = (sm.mean_reward || 0).toFixed(3);
+  document.getElementById("kpiEntropy").textContent = (sm.visitation_entropy || 0).toFixed(3);
+  document.getElementById("kpiAccept").textContent = `${((sm.proposal_acceptance_rate || 0) * 100).toFixed(1)}%`;
+  document.getElementById("kpiStates").textContent = `${state.nodes.length}`;
+  document.getElementById("kpiKl").textContent = (sm.mean_transition_kl || 0).toFixed(3);
+
+  const body = document.getElementById("auditBody");
+  body.innerHTML = state.audit_log.map(r => {
+    const badge = r.expanded && r.expanded.length
+      ? `<span class="tag new">EXPAND +${r.expanded.length}</span>`
+      : (r.accepted ? `<span class="tag chosen">ACCEPT</span>` : `<span class="tag prop">OVERRIDE</span>`);
+    return `<tr>
+      <td>${r.step}</td>
+      <td>${r.phase}</td>
+      <td>${r.source_label} → ${r.proposed_label} (${(r.proposed_p * 100).toFixed(0)}%)</td>
+      <td>${r.accept_prob.toFixed(2)} / ${r.confidence.toFixed(2)}</td>
+      <td>${badge}</td>
+      <td><strong>${r.chosen_label}</strong></td>
+      <td>${r.reward.toFixed(2)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function syncControlsFromState() {
+  const c = state.config;
+  document.getElementById("scenarioSelect").value = state.scenario;
+  document.getElementById("modeSelect").value = c.coupling_mode;
+  document.getElementById("backendSelect").value = c.backend_kind;
+  document.getElementById("slBeta").value = c.beta;
+  document.getElementById("valBeta").textContent = c.beta.toFixed(2);
+  document.getElementById("slLam").value = c.lam;
+  document.getElementById("valLam").textContent = c.lam.toFixed(2);
+  document.getElementById("slTau").value = c.expansion_confidence_threshold;
+  document.getElementById("valTau").textContent = c.expansion_confidence_threshold.toFixed(2);
+  document.getElementById("plastSelect").value = c.plasticity_mode;
+  document.getElementById("valPlast").textContent = c.plasticity_mode;
+
+  const d = state.device_info || {};
+  document.getElementById("deviceLine").textContent =
+    `Backend: ${c.backend_kind === "local_server" ? c.server_url : `${d.backend || "cpu"} (${d.name || "CPU"})`} · Step ${state.step_count}`;
+
+  const err = document.getElementById("errorBanner");
+  if (state.last_error) {
+    err.style.display = "block";
+    err.textContent = `Backend notice: ${state.last_error}`;
+  } else {
+    err.style.display = "none";
+  }
+}
+
+function renderAll() {
+  if (!state) return;
+  syncControlsFromState();
+  renderPipeline();
+  renderGraph();
+  renderCandidates();
+  renderHeatmap();
+  renderChart();
+  renderAuditAndKpis();
+}
+
+// Event bindings
+document.getElementById("btnStep1").addEventListener("click", async () => {
+  state = await apiPost("/api/step", { count: 1 });
+  renderAll();
+});
+document.getElementById("btnStep5").addEventListener("click", async () => {
+  state = await apiPost("/api/step", { count: 5 });
+  renderAll();
+});
+document.getElementById("btnPlay").addEventListener("click", () => {
+  if (playing) { stopPlay(); }
+  else {
+    playing = true;
+    document.getElementById("btnPlay").textContent = "⏸ Pause";
+    tickPlay();
+  }
+});
+document.getElementById("btnInjectNovel").addEventListener("click", async () => {
+  const preset = state.scenario === "incident" ? "novel_cascade" : "unseen_regime";
+  state = await apiPost("/api/inject", { preset, duration: 5 });
+  state = await apiPost("/api/step", { count: 1 });
+  renderAll();
+});
+document.getElementById("btnReset").addEventListener("click", async () => {
+  stopPlay();
+  selectedNodeId = null;
+  state = await apiPost("/api/reset", { scenario: state.scenario });
+  renderAll();
+});
+document.getElementById("scenarioSelect").addEventListener("change", async e => {
+  stopPlay();
+  selectedNodeId = null;
+  state = await apiPost("/api/reset", { scenario: e.target.value });
+  updateInjectButtons(state.scenario);
+  renderAll();
+});
+document.getElementById("modeSelect").addEventListener("change", async e => {
+  state = await apiPost("/api/config", { coupling_mode: e.target.value });
+  renderAll();
+});
+document.getElementById("backendSelect").addEventListener("change", async e => {
+  state = await apiPost("/api/config", { backend_kind: e.target.value });
+  renderAll();
+});
+document.getElementById("plastSelect").addEventListener("change", async e => {
+  state = await apiPost("/api/config", { plasticity_mode: e.target.value });
+  renderAll();
+});
+document.getElementById("slBeta").addEventListener("change", async e => {
+  state = await apiPost("/api/config", { beta: parseFloat(e.target.value) });
+  renderAll();
+});
+document.getElementById("slLam").addEventListener("change", async e => {
+  state = await apiPost("/api/config", { lam: parseFloat(e.target.value) });
+  renderAll();
+});
+document.getElementById("slTau").addEventListener("change", async e => {
+  state = await apiPost("/api/config", { expansion_confidence_threshold: parseFloat(e.target.value) });
+  renderAll();
+});
+document.getElementById("tabP").addEventListener("click", () => {
+  heatmapMode = "current";
+  document.getElementById("tabP").classList.add("active");
+  document.getElementById("tabDelta").classList.remove("active");
+  renderHeatmap();
+});
+document.getElementById("tabDelta").addEventListener("click", () => {
+  heatmapMode = "delta";
+  document.getElementById("tabDelta").classList.add("active");
+  document.getElementById("tabP").classList.remove("active");
+  renderHeatmap();
+});
+document.getElementById("btnTheme").addEventListener("click", () => {
+  const root = document.documentElement;
+  const isPaper = root.getAttribute("data-theme") === "paper";
+  root.setAttribute("data-theme", isPaper ? "dark" : "paper");
+  document.getElementById("btnTheme").textContent = isPaper ? "☾ Dark Studio" : "☀ Paper Mode";
+  renderAll();
+});
+document.getElementById("serverPill").addEventListener("click", probeServer);
+window.addEventListener("resize", () => { if (state) renderChart(); });
+
+(async function init() {
+  state = await apiGet("/api/state");
+  updateInjectButtons(state.scenario);
+  renderAll();
+  probeServer();
+})();
+</script>
+</body>
+</html>

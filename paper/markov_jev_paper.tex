@@ -1,0 +1,122 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+
+\title{\textbf{Markov--JEV: Extending Discriminative Decision Models into Dynamically Extensible Stochastic Processes}}
+\author{Fabrizio Esposito\\
+Independent Researcher\\
+\texttt{esposito.fabi@gmail.com}}
+\date{December 28, 2026 \\
+\small DOI: \href{https://doi.org/10.5281/zenodo.25728448}{\texttt{10.5281/zenodo.25728448}} \quad|\quad
+Code: \href{https://github.com/ginxy/markov-jev}{\texttt{github.com/ginxy/markov-jev}}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Discriminative (``System-1'') decision models map application state or context onto fast, calibrated probabilities over closed option sets without autoregressive text generation. Used in isolation, however, such models are stateless and structurally rigid: greedy selection under stationary or slowly varying contexts collapses into repetitive low-entropy trajectories, and fixed $N$-way output heads cannot represent or discover novel states when the environment shifts outside the initial option set. Conversely, pure Markov chains generate rich stochastic dynamics and temporal momentum but drift incoherently without semantic context. We introduce \textbf{Markov--JEV}, a content-agnostic mathematical framework and local-GPU software architecture that couples an evolving Markov state-transition space $\mathcal{T}_t = (S_t, W_t, P_t, \phi)$ with a pluggable calibrated decision kernel $D$ (``JEV'' used \emph{pars pro toto} for any calibrated discriminative decision model). At each step, the Markov kernel proposes a stochastic transition and local neighborhood; the decision kernel outputs calibrated proposal acceptance, candidate preference likelihoods, and a sufficiency confidence score $\kappa_t$. When $\kappa_t < \tau$, an online frontier expander synthesizes novel state(s) into $S_{t+1}$ that are evaluated zero-shot via rotation-invariant relational transition features or single-pass non-autoregressive local SLM logits, while optional Dirichlet plasticity updates $P_{t+1}$ from accept/override feedback. Across 20 Monte Carlo seeds on a 16D non-stationary regime-shift benchmark, coupling a stateless RLCD-calibrated neural decision model (Brier $= 0.0692$, ECE $= 0.0406$) with a Markov process increases Phase-1 reward by $+55\%$ ($0.449 \to 0.696$) and visitation entropy by $+69\%$ ($1.385 \to 2.337$) over static greedy selection, while frontier expansion and Dirichlet plasticity recover Phase-2 unseen-regime utility from $-0.141$ to $+0.531$ and increase late proposal acceptance from $0.191$ to $0.716$.
+\end{abstract}
+
+\section{Introduction}
+Discriminative System-1 decision models evaluate structured or unstructured context $c_t$ against a closed set of options to produce calibrated probabilities in a single forward pass~\cite{kahneman2011}. We use \emph{JEV} \emph{pars pro toto} for any calibrated discriminative decision kernel running locally on GPU or CPU. Standalone decision models suffer from deterministic lock-in under stationary contexts and closed-world failure under regime shifts, whereas unguided Markov chains provide stochastic exploration but lack contextual grounding. \textbf{Markov--JEV} couples both via a semantic Metropolis--Hastings proposal-gate loop~\cite{metropolis1953,hastings1970} over an explicit, dynamically extensible state-transition space $\mathcal{T}_t$.
+
+\section{Mathematical Formalism}
+\begin{definition}[Evolving State-Transition Space]
+At step $t \in \mathbb{N}_0$, $\mathcal{T}_t = (S_t, W_t, P_t, \phi)$ consists of a dynamically extensible finite state set $S_t \subseteq S_{t+1}$, embedding map $\phi: S_t \to \mathbb{R}^d$, non-negative weight matrix $W_t \in \mathbb{R}_{\ge 0}^{N_t \times N_t}$ with positive row sums, and row-stochastic Markov kernel $P_t(s_j \mid s_i) = (W_t)_{i,j} / \sum_k (W_t)_{i,k}$.
+\end{definition}
+
+When $\mathcal{T}_0$ is undefined initially, it is constructed via RBF embedding-kernel induction ($K_{ij} = \exp(-\|\phi(s_i)-\phi(s_j)\|_2^2 / 2\sigma^2)$), Dirichlet-smoothed empirical traces, or Hamming factor graphs.
+
+\begin{definition}[Pluggable JEV Decision Kernel]
+Given proposal $s'_{\mathrm{prop}} \sim p_t(\cdot)$ over reachable neighborhood $\mathcal{N}_t(s_t)$ and context $c_t$, a decision model returns $D(q_t) = (\alpha_t, L_D(\cdot \mid s_t, c_t), U_D(\cdot), \kappa_t)$: proposal acceptance $\alpha_t \in [0,1]$, calibrated choice likelihood $L_D$, raw utilities $U_D$, and sufficiency confidence $\kappa_t \in [0,1]$.
+\end{definition}
+
+We define the log-space prior--likelihood tilted posterior:
+\begin{equation}
+\pi_t(s' \mid s_t, c_t) = \operatorname{softmax}_{s' \in \mathcal{N}_t}\!\Big(\beta \log \max(p_t(s'), \epsilon) + \lambda \log \max(L_D(s' \mid s_t, c_t), \epsilon)\Big).
+\end{equation}
+In \texttt{PROPOSAL\_GATE} mode, $s'_{\mathrm{prop}}$ is accepted with probability $\alpha_t$ and otherwise overridden via $\pi_t$ over $\mathcal{N}_t(s_t) \setminus \{s'_{\mathrm{prop}}\}$.
+
+\begin{proposition}[Ablation Continuity and Support Preservation]
+Setting $\lambda = 0$ ($\alpha_t \equiv 1$) recovers the pure Markov chain $P_t$; setting $\beta = 0$ with deterministic $\arg\max$ on static $S_0$ recovers the pure greedy decision model. For finite-temperature softmax likelihoods $L_D > 0$, $\pi_t$ preserves irreducibility and aperiodicity of $P_t$ for fixed context $c$.
+\end{proposition}
+
+When $\kappa_t < \tau$, an online frontier expander mints $s_{\mathrm{new}}$ into $S_{t+1}$ with exact incoming probability mass $\gamma_{\mathrm{in}} \in (0, 1)$ via $(W_{t+1})_{s_t, s_{\mathrm{new}}} = \frac{\gamma_{\mathrm{in}}}{1-\gamma_{\mathrm{in}}} \sum_j (W_t)_{s_t, s_j}$. Optional Dirichlet plasticity updates $W_{t+1}(s_t, \cdot) = (1-\rho)W_t(s_t, \cdot) + \rho w_{\min} + \eta \bar{w}_t \mathbf{e}_{s_{t+1}}$ while decaying rejected proposals by $(1-\zeta)$.
+
+\section{Zero-Shot Extensible Local-GPU Decision Backends}
+Figure~\ref{fig:arch} illustrates the full loop. \texttt{NeuralEnergyJevModel} evaluates a 10-dimensional rotation-invariant relational feature vector $x_i$ per candidate $(s_t \to s'_i, c_t)$ via a shared residual MLP trained under a proper-scoring RLCD objective~\cite{brier1950,gneiting2007,guo2017} with post-hoc temperature scaling $(T_c, T_g)$, enabling zero-shot evaluation of unseen states. For semantic domains, \texttt{TransformersLogitJevModel} and \texttt{LocalServerLogitJevModel} extract single-pass non-autoregressive logits over candidate tokens $\{A,\dots,K,Z\}$ with $\kappa_t = 1 - P(Z)$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../outputs/architecture_pipeline.png}
+\caption{End-to-end Markov--JEV coupled architecture.}
+\label{fig:arch}
+\end{figure}
+
+\section{Quantitative Non-Stationary Benchmark}
+On a 16D hypersphere with $K=6$ orthonormal regimes ($|S_0|=12$ across regimes $\{0,1,2\}$; unseen shift to $\{3,4,5\}$ at $t=100$; 20 seeds), Table~\ref{tab:bench} and Figure~\ref{fig:bench} summarize the five ablations using a single shared frozen RLCD model (Brier $= 0.0692$, ECE $= 0.0406$).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+Method & Mean Reward & Ph.~1 & Ph.~2 & $H(S)$ & Repeat & Late Acc. & $|S_{200}|$ \\
+\midrule
+Pure Markov (Static $\mathcal{T}_0$) & $0.135 \pm 0.013$ & $0.315$ & $-0.045$ & $2.429$ & $0.093$ & $1.000$ & $12.0$ \\
+Pure Greedy JEV (Static $\mathcal{T}_0$) & $0.012 \pm 0.005$ & $0.449$ & $-0.426$ & $1.385$ & $0.910$ & $0.110$ & $12.0$ \\
+Markov--JEV Coupled (Static $\mathcal{T}_0$) & $0.278 \pm 0.007$ & $\mathbf{0.696}$ & $-0.141$ & $2.337$ & $0.331$ & $0.000$ & $12.0$ \\
+Markov--JEV + Frontier (Fixed $P$) & $0.594 \pm 0.010$ & $\mathbf{0.696}$ & $0.492$ & $\mathbf{2.531}$ & $0.541$ & $0.191$ & $18.3$ \\
+\textbf{Markov--JEV + Frontier + Plastic $\mathcal{T}$} & $\mathbf{0.597 \pm 0.018}$ & $0.663$ & $\mathbf{0.531}$ & $2.469$ & $0.527$ & $\mathbf{0.716}$ & $\mathbf{18.3}$ \\
+\bottomrule
+\end{tabular}
+\caption{20-seed ablation results on the 16D non-stationary regime-shift benchmark.}
+\label{tab:bench}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../outputs/benchmark_results.png}
+\caption{20-seed quantitative ablation: rolling reward, $|S_t|$ growth, Pareto frontier, and proposal acceptance rate.}
+\label{fig:bench}
+\end{figure}
+
+\section{Semantic Case Study and Interactive Studio}
+In an autonomous distributed-systems incident controller starting from $|S_0|=5$ operational regimes, JEV accepts exploratory nominal transitions, overrides risky proposals during database contention ($t=8$) and canary regression ($t=12$), and triggers semantic frontier expansion at $t=16$ under an unseen cache-poisoning and credential-stuffing cascade ($|S_t|: 5 \to 7$; Figure~\ref{fig:case}). Figure~\ref{fig:gui} shows the interactive \texttt{Markov-JEV Studio} inspector.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../outputs/case_study_graph.png}
+\caption{Semantic state-space evolution $\mathcal{T}_0 \to \mathcal{T}_{24}$ under a novel threat cascade.}
+\label{fig:case}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../outputs/studio_gui_screenshot.png}
+\caption{Live screenshot of \texttt{Markov-JEV Studio} in Paper Mode at step $t=18$.}
+\label{fig:gui}
+\end{figure}
+
+\section{Conclusion and Licensing}
+Coupling a dynamically extensible Markov space $\mathcal{T}_t$ with a calibrated local-GPU decision kernel turns static discriminative models into adaptive, inspectable stochastic processes~\cite{puterman1994,sutton2018}. This manuscript is licensed under CC BY-NC 4.0 and the accompanying codebase under PolyForm Noncommercial License 1.0.0; commercial inquiries: \texttt{esposito.fabi@gmail.com}.
+
+\begin{thebibliography}{8}
+\bibitem{brier1950} G.~W. Brier. Verification of forecasts expressed in terms of probability. \emph{Monthly Weather Review}, 78(1):1--3, 1950.
+\bibitem{gneiting2007} T.~Gneiting and A.~E. Raftery. Strictly proper scoring rules, prediction, and estimation. \emph{JASA}, 102(477):359--378, 2007.
+\bibitem{guo2017} C.~Guo, G.~Pleiss, Y.~Sun, and K.~Q. Weinberger. On calibration of modern neural networks. In \emph{ICML}, pp. 1321--1330, 2017.
+\bibitem{hastings1970} W.~K. Hastings. Monte Carlo sampling methods using Markov chains and their applications. \emph{Biometrika}, 57(1):97--109, 1970.
+\bibitem{kahneman2011} D.~Kahneman. \emph{Thinking, Fast and Slow}. Farrar, Straus and Giroux, 2011.
+\bibitem{metropolis1953} N.~Metropolis et al. Equation of state calculations by fast computing machines. \emph{J. Chem. Phys.}, 21(6):1087--1092, 1953.
+\bibitem{puterman1994} M.~L. Puterman. \emph{Markov Decision Processes}. Wiley, 1994.
+\bibitem{sutton2018} R.~S. Sutton and A.~G. Barto. \emph{Reinforcement Learning: An Introduction} (2nd ed.). MIT Press, 2018.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,31 @@
+{
+  "title": "Markov-JEV: Extending Discriminative Decision Models into Dynamically Extensible Stochastic Processes",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-28",
+  "version": "0.1.0",
+  "license": "cc-by-nc-4.0",
+  "access_right": "open",
+  "creators": [
+    {
+      "name": "Esposito, Fabrizio",
+      "affiliation": "Independent Researcher"
+    }
+  ],
+  "keywords": [
+    "Markov processes",
+    "decision models",
+    "stochastic processes",
+    "calibrated probabilities",
+    "dynamic state space",
+    "Metropolis-Hastings",
+    "non-stationary environments"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/ginxy/markov-jev",
+      "relation": "isSupplementedBy",
+      "resource_type": "software"
+    }
+  ]
+}
