@@ -2,13 +2,11 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25728448.svg)](https://doi.org/10.5281/zenodo.25728448)
 [![Software License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/code%20license-PolyForm%20Noncommercial%201.0.0-f59e0b.svg)](LICENSE)
-[![Paper License: CC BY-NC 4.0](https://img.shields.io/badge/paper%20license-CC%20BY--NC%204.0-2563eb.svg)](paper/Markov_JEV_Stochastic_Decision_Processes.pdf)
+[![Paper License: CC BY-NC 4.0](https://img.shields.io/badge/paper%20license-CC%20BY--NC%204.0-2563eb.svg)](https://doi.org/10.5281/zenodo.25728448)
 
 A content-agnostic, reusable Python framework that couples a dynamic **Markov state-transition process** over an evolving state space $\mathcal{T}_t = (S_t, W_t, P_t, \phi)$ with a pluggable local-GPU **Decision Model** ("JEV" *pars pro toto*).
 
-- **Preprint PDF:** [paper/Markov_JEV_Stochastic_Decision_Processes.pdf](paper/Markov_JEV_Stochastic_Decision_Processes.pdf)
-- **Zenodo DOIs:** Version `v0.1.0`: [`10.5281/zenodo.25728448`](https://doi.org/10.5281/zenodo.25728448) · Latest-version Concept DOI: [`10.5281/zenodo.25728447`](https://doi.org/10.5281/zenodo.25728447)
-- **Paper Sources:** [paper/markov_jev_paper.typ](paper/markov_jev_paper.typ) & [paper/markov_jev_paper.tex](paper/markov_jev_paper.tex)
+- **Preprint Paper (Zenodo):** Version `v0.1.0` DOI [`10.5281/zenodo.25728448`](https://doi.org/10.5281/zenodo.25728448) · Latest-version Concept DOI [`10.5281/zenodo.25728447`](https://doi.org/10.5281/zenodo.25728447)
 - **Author:** Fabrizio Esposito (`esposito.fabi@gmail.com`)
 
 ![Markov-JEV Studio Interactive Inspector](outputs/studio_gui_screenshot.png)
@@ -23,7 +21,7 @@ Discriminative ("System-1") decision models output fast, calibrated probabilitie
 3. **Dynamic Frontier Expansion:** When the Decision Model's sufficiency confidence drops below threshold $\tau$ (signaling an unseen regime absent from $S_t$), a `FrontierExpander` mints new state(s) into $S_{t+1}$ and wires them into $P_{t+1}$. Both decision backends evaluate variable-cardinality relational queries and score newly expanded states **zero-shot** without retraining.
 4. **Optional Transition Plasticity:** `TransitionUpdater` (`DIRICHLET` or `POSTERIOR_EMA`) adapts $P_t$ online from JEV accepts and overrides.
 
-See [docs/ARTICLE_FORMALISM.md](docs/ARTICLE_FORMALISM.md) for the complete mathematical specification and publication outline.
+See the published preprint on Zenodo ([DOI: `10.5281/zenodo.25728448`](https://doi.org/10.5281/zenodo.25728448)) for the complete mathematical specification and experimental analysis.
 
 ---
 
@@ -178,7 +176,7 @@ src/markov_jev/
 ## License & Commercial Use
 
 - **Software & Code (`src/`, `examples/`, `tests/`):** Licensed under the **[PolyForm Noncommercial License 1.0.0](LICENSE)** — free for research, education, personal study, and noncommercial use.
-- **Scientific Paper & Figures (`paper/`, `outputs/`):** Licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**.
+- **Published Preprint & Figures (`outputs/`):** Licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)** (archived on Zenodo at [`10.5281/zenodo.25728448`](https://doi.org/10.5281/zenodo.25728448)).
 - **Commercial / Business Applications:** Require explicit prior written permission from the author: **Fabrizio Esposito** (`esposito.fabi@gmail.com`).
 
 ## Citation
